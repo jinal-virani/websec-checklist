@@ -174,12 +174,12 @@ export default function LoginPage() {
             aria-invalid={emailError ? "true" : "false"} aria-describedby={emailError ? "email-error" : undefined}
             className={emailError ? "invalid" : ""} />
         </label>
-        {isRegister && (
+        {/* {isRegister && (
           <span id="email-help" className="muted">
             Use a valid, permanent email address. Disposable/temporary domains are blocked and
             placeholder emails like abc@gmail.com are not accepted.
           </span>
-        )}
+        )} */}
         {emailError && <span id="email-error" className="field-error" role="alert">{emailError}</span>}
         {!emailError && emailTouched && emailFormat?.ok && (
           !isRegister && emailFormat.placeholder ? (
