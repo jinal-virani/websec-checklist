@@ -31,6 +31,37 @@ const DISPOSABLE_DOMAINS = new Set([
   "yopmail.com",
 ]);
 
+// Common fake/test local parts. `abc@gmail.com` is syntactically valid, but it
+// is almost always a placeholder, so new registrations must use a real address.
+const PLACEHOLDER_LOCAL_PARTS = new Set([
+  "abc", "abcd", "abc123", "xyz", "xyz123",
+  "test", "test123", "testing", "tester", "tests",
+  "example", "sample", "demo", "demo123", "dummy", "fake",
+  "user", "user123", "username", "admin", "admin123", "administrator",
+  "mail", "email", "temp", "temporary", "guest", "foo", "bar",
+  "asdf", "qwerty", "no-reply", "noreply", "donotreply",
+]);
+
+// Reserved documentation/test domains.
+const PLACEHOLDER_DOMAINS = new Set([
+  "example.com", "example.org", "example.net",
+  "test.com", "test.local", "localhost",
+]);
+
+// Very common domain typos -> suggestion.
+const TYPO_DOMAINS = new Map([
+  ["gmial.com", "gmail.com"],
+  ["gmaill.com", "gmail.com"],
+  ["gnail.com", "gmail.com"],
+  ["gmail.con", "gmail.com"],
+  ["gmail.cm", "gmail.com"],
+  ["gmail.om", "gmail.com"],
+  ["yaho.com", "yahoo.com"],
+  ["yahooo.com", "yahoo.com"],
+  ["hotmial.com", "hotmail.com"],
+  ["outlok.com", "outlook.com"],
+]);
+
 const PASSWORD_POLICY_TEXT =
   "Password must be 10-72 characters and include a lowercase letter, an uppercase letter, a digit and a special character (e.g. ! @ # $ % ^ & *).";
 
@@ -50,7 +81,7 @@ function normalizeEmail(raw) {
   return String(raw ?? "").trim().toLowerCase();
 }
 
-function validateEmail(raw, { allowDisposable = false } = {}) {
+function validateEmail(raw, { allowDisposable = false, allowPlaceholder = false } = {}) {
   const value = normalizeEmail(raw);
 
   if (!value) return fail("Email is required.", value);
@@ -83,12 +114,29 @@ function validateEmail(raw, { allowDisposable = false } = {}) {
   if (!TLD_RE.test(labels[labels.length - 1]))
     return fail("Enter a valid email domain with a real-looking TLD (e.g. .com, .in, .org).", value);
 
+  const baseLocal = local.split("+")[0];
+  const placeholder = PLACEHOLDER_DOMAINS.has(domain)
+    || PLACEHOLDER_LOCAL_PARTS.has(baseLocal)
+    || TYPO_DOMAINS.has(domain);
+
+  if (!allowPlaceholder) {
+    if (PLACEHOLDER_DOMAINS.has(domain))
+      return fail("This domain is reserved for examples/tests. Use your real email address.", value);
+
+    if (PLACEHOLDER_LOCAL_PARTS.has(baseLocal))
+      return fail("This looks like a placeholder/test email (e.g. abc@). Please use your real email address.", value);
+
+    const suggestion = TYPO_DOMAINS.get(domain);
+    if (suggestion)
+      return fail(`Did you mean ${suggestion}? Enter a valid email domain.`, value);
+  }
+
   for (const blocked of DISPOSABLE_DOMAINS) {
     if (!allowDisposable && (domain === blocked || domain.endsWith("." + blocked)))
       return fail("Disposable/temporary email addresses are not allowed. Use a permanent email.", value);
   }
 
-  return { ok: true, value, error: "" };
+  return { ok: true, value, error: "", placeholder };
 }
 
 function passwordChecks(raw) {

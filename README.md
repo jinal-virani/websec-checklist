@@ -1,13 +1,12 @@
 # Web Application Security Checklist Tool (v2)
 
-College project: OWASP-based security checklist ke saath full-stack audit tool.
-Ab isme **login system**, **strong email/password validation** aur **category-wise tools** bhi hain.
-
 **Stack:** Next.js 14 (App Router) + Node.js/Express + SQLite (better-sqlite3)
 
 ## Features
 - Register / Login / Logout (JWT in httpOnly cookie)
-- Valid email required at registration (format + length + domain checks, disposable domains blocked)
+- Valid email required at registration (format + length + domain checks, disposable domains, placeholder/test emails aur typo domains blocked)
+- **Registration ke baad login page** — account turant ban jata hai, phir user credentials se login karta hai
+- **Password show/hide eye icon** login aur register dono forms me
 - Inline field validation: invalid email/password ke neeche turant red error + red border
 - Strong password policy with a live requirement checklist on the register form
 - Fully responsive UI (mobile 320px+, tablet, desktop; no horizontal scroll)
@@ -26,7 +25,16 @@ Ab isme **login system**, **strong email/password validation** aur **category-wi
 - Exactly one `@`, valid domain labels aur 2-63 letter TLD
 - Leading/trailing dot aur `..` reject
 - Disposable/temporary domains (mailinator, yopmail, 10minutemail, etc.) blocked
+- **Placeholder/test local parts blocked** — `abc@`, `xyz123@`, `test@`, `demo@`, `user@`, `admin@`, `example@`, etc.
+  matlab `abc@gmail.com` registration par reject hota hai, error milta hai:
+  "This looks like a placeholder/test email (e.g. abc@). Please use your real email address."
+- **Reserved domains blocked** — `example.com`, `example.org`, `example.net`, `test.com`, `localhost`
+- **Common typo domains** suggestion ke saath reject — `gmial.com`, `gnail.com`, `gmail.con`, `yaho.com`, `outlok.com` → "Did you mean gmail.com?"
 - Email lowercase me normalize hota hai
+
+> **Login par yeh strict rules nahi lagte.** Purane accounts
+> (`abc@gmail.com`, `xyz@gmail.com`, `hey@gmail.com`) lock na hon, isliye login par
+> placeholder email sirf ek warning dikhata hai — login allowed rehta hai.
 
 ### Password (registration)
 - 10-72 characters (bcrypt sirf first 72 bytes use karta hai)
@@ -39,6 +47,30 @@ Ab isme **login system**, **strong email/password validation** aur **category-wi
 Errors field ke neeche inline dikhte hain (red border + message), aur form par
 `noValidate` hai — isliye browser ka native popup hamare custom validation ko
 block nahi karta. Server-side validation phir bhi hamesha chalti hai.
+
+## Registration flow
+1. Register form fill karo (name, real email, strong password).
+2. Backend email validate karke account create karta hai — koi email/SMTP nahi.
+3. Frontend login page par wapas aata hai, email pre-filled hota hai aur success message dikhta hai.
+4. User apna password daal kar login karta hai.
+
+## Password field — eye icon
+- Login aur register dono forms me password ke andar eye icon hai.
+- Icon par click karne se password plain text dikhta hai; dobara click par hide ho jata hai.
+- `aria-label`, `aria-pressed` aur keyboard focus support ke saath accessible hai.
+
+## API endpoints
+| Method | Route | Kaam |
+|---|---|---|
+| POST | `/api/auth/register` | Naya account create (login alag se) |
+| POST | `/api/auth/login` | Login |
+| POST | `/api/auth/logout` | Session cookie clear |
+| GET | `/api/auth/me` | Current user |
+| GET | `/api/checklist` | Master checklist + tools |
+| GET/POST | `/api/assessments` | List / create assessment |
+| GET | `/api/assessments/:id` | Assessment + items |
+| PUT | `/api/assessments/:id/items/:itemId` | Status + notes update |
+| DELETE | `/api/assessments/:id` | Assessment delete |
 
 ## Responsive design
 - Mobile (320px+), tablet aur desktop par tested — koi horizontal scroll nahi
@@ -54,7 +86,7 @@ block nahi karta. Server-side validation phir bhi hamesha chalti hai.
 |---|---|
 | Password hashing | bcrypt (cost 12) |
 | Password policy | 10-72 chars + lowercase + uppercase + digit + special |
-| Email validation | Format, length, domain labels, disposable blocklist, lowercase normalisation |
+| Email validation | Format, length, domain labels, disposable + placeholder/test + typo domain blocklist, lowercase normalisation |
 | Account lockout | 5 failed logins -> 15 min lock |
 | No user enumeration | Generic login error + dummy hash compare |
 | Secure cookies | httpOnly + SameSite=Lax (+ Secure in production) |
@@ -85,7 +117,7 @@ block nahi karta. Server-side validation phir bhi hamesha chalti hai.
 | CSRF / SSRF | Burp Suite (CSRF PoC), OWASP ZAP, interactsh/Collaborator, curl |
 | Business Logic | Burp Suite (Repeater/Intruder), Postman, OWASP ZAP, DevTools |
 
-## Folder structure
+
 ```
 websec-checklist/
 ├── backend/
@@ -93,7 +125,7 @@ websec-checklist/
 │   ├── .env.example
 │   ├── server.js              # API + auth + security middleware
 │   ├── db.js                  # SQLite schema (users, assessments, assessment_items)
-│   ├── utils/validation.js    # Email + password + name validators
+│   ├── utils/validation.js    # Email (+placeholder/typo) + password + name validators
 │   └── data/checklist.js      # Master checklist + category tools
 └── frontend/
     ├── package.json
@@ -104,7 +136,7 @@ websec-checklist/
     └── app/
         ├── layout.js, globals.css
         ├── page.js                    # Assessments list
-        ├── login/page.js              # Login / Register + live password rules
+        ├── login/page.js              # Login / Register (eye icon + live validation)
         └── assessment/[id]/page.js    # Checklist + category tools + report
 ```
 
@@ -123,23 +155,13 @@ cd frontend
 npm install
 npm run dev              # http://localhost:3000
 ```
-Agar `.env` use nahi karna to bas `JWT_SECRET=kuch-lamba-random npm start` bhi chalega.
-Database file `backend/data/app.db` pehli run par apne aap ban jati hai.
-Testing ke liye alag database chahiye to: `DB_PATH=./data/test.db npm start`.
 
-## API
-| Method | Endpoint | Auth |
-|---|---|---|
-| POST | /api/auth/register, /api/auth/login, /api/auth/logout | - |
-| GET | /api/auth/me | yes |
-| GET | /api/checklist | yes |
-| GET/POST | /api/assessments | yes |
-| GET/DELETE | /api/assessments/:id | yes (owner only) |
-| PUT | /api/assessments/:id/items/:itemId | yes (owner only) |
+Bina kisi email/SMTP setup ke sab kaam karta hai. Registration ke baad login
+page aata hai — bas credentials daal kar login karo.
 
 ## Future scope
 MongoDB/PostgreSQL migration, role-based admin, PDF export library,
-SMTP-based email verification (link/OTP), CI/CD security scanning.
+CI/CD security scanning.
 
 ## Note
 Testing sirf apni lab ya authorized targets (DVWA, Juice Shop) par karo.

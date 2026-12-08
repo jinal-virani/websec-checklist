@@ -5,43 +5,56 @@ import { passwordChecks, validateEmail, validatePassword } from "../../lib/valid
 
 const EMPTY = { name: "", email: "", password: "" };
 
+function EyeIcon({ off = false }) {
+  return off ? (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path d="M3 3l18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.4 7.7C4.5 9 3 10.7 3 12c0 1.5 4 6 9 6 1.7 0 3.2-.5 4.5-1.2"
+        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path d="M3 12c0-1.5 4-6 9-6s9 4.5 9 6-4 6-9 6-9-4.5-9-6z"
+        fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export default function LoginPage() {
-  const [mode, setMode] = useState("login"); // login | register | forgot | mailSent
+  const [mode, setMode] = useState("login"); // login | register
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");            // form / server level error
   const [emailError, setEmailError] = useState("");  // shown under the email field
   const [passwordError, setPasswordError] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [pendingEmail, setPendingEmail] = useState("");
-  const [mailKind, setMailKind] = useState("verify"); // verify | reset
-  const [devMail, setDevMail] = useState(false);
+  const [notice, setNotice] = useState("");          // success message (after register)
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const nameRef = useRef(null);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
 
-  const isLogin = mode === "login";
   const isRegister = mode === "register";
-  const isForgot = mode === "forgot";
-  const isMailSent = mode === "mailSent";
 
   const checks = useMemo(() => passwordChecks(form.password), [form.password]);
   const emailFormat = form.email.trim()
-    ? validateEmail(form.email, { allowDisposable: !isRegister })
+    ? validateEmail(form.email, { allowDisposable: !isRegister, allowPlaceholder: !isRegister })
     : null;
 
   const set = (key) => (e) => {
     const value = e.target.value;
     setForm((prev) => ({ ...prev, [key]: value }));
     setError("");
+    setNotice("");
 
     if (key === "email") {
       setEmailError("");
       // Live feedback after the first blur or once the user has typed "@".
       if (emailTouched || value.includes("@")) {
-        const result = validateEmail(value, { allowDisposable: !isRegister });
+        const result = validateEmail(value, { allowDisposable: !isRegister, allowPlaceholder: !isRegister });
         setEmailError(value.trim() && !result.ok ? result.error : "");
       }
     }
@@ -51,7 +64,7 @@ export default function LoginPage() {
   function onEmailBlur() {
     setEmailTouched(true);
     if (!form.email.trim()) return setEmailError("");
-    const result = validateEmail(form.email, { allowDisposable: !isRegister });
+    const result = validateEmail(form.email, { allowDisposable: !isRegister, allowPlaceholder: !isRegister });
     setEmailError(result.ok ? "" : result.error);
   }
 
@@ -72,22 +85,8 @@ export default function LoginPage() {
     setPasswordError("");
     setEmailTouched(false);
     setNotice("");
-    setDevMail(false);
+    setShowPassword(false);
     setBusy(false);
-  }
-
-  async function resendVerification() {
-    setBusy(true);
-    setNotice("");
-    try {
-      const res = await api.resendVerification({ email: pendingEmail });
-      setDevMail(!!res.devMail);
-      setNotice(res.message || "Verification email sent.");
-    } catch (err) {
-      setNotice(err.message);
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function submit(e) {
@@ -95,31 +94,8 @@ export default function LoginPage() {
     setError("");
     setEmailError("");
     setPasswordError("");
+    setNotice("");
     setEmailTouched(true);
-
-    if (isForgot) {
-      if (!form.email.trim()) return setEmailError("Email is required.");
-      const emailCheck = validateEmail(form.email, { allowDisposable: true });
-      if (!emailCheck.ok) {
-        setEmailError(emailCheck.error);
-        emailRef.current?.focus();
-        return;
-      }
-      setBusy(true);
-      try {
-        const res = await api.forgotPassword({ email: emailCheck.value });
-        setPendingEmail(emailCheck.value);
-        setMailKind("reset");
-        setDevMail(!!res.devMail);
-        setNotice(res.message || "If an account exists for this email, a password reset link has been sent.");
-        setMode("mailSent");
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
 
     if (isRegister && form.name.trim().length < 2) {
       setError("Name must be at least 2 characters.");
@@ -127,7 +103,7 @@ export default function LoginPage() {
       return;
     }
 
-    const emailCheck = validateEmail(form.email, { allowDisposable: !isRegister });
+    const emailCheck = validateEmail(form.email, { allowDisposable: !isRegister, allowPlaceholder: !isRegister });
     if (!emailCheck.ok) {
       setEmailError(emailCheck.error);
       emailRef.current?.focus();
@@ -150,12 +126,13 @@ export default function LoginPage() {
     setBusy(true);
     try {
       if (isRegister) {
-        const res = await api.register({ name: form.name.trim(), email: emailCheck.value, password: form.password });
-        setPendingEmail(res.email || emailCheck.value);
-        setMailKind("verify");
-        setDevMail(!!res.devMail);
-        setNotice("We sent a verification link to your email. Open it to activate your account.");
-        setMode("mailSent");
+        await api.register({ name: form.name.trim(), email: emailCheck.value, password: form.password });
+        // Registration does not create a session: send the user to the login view.
+        setMode("login");
+        setForm({ name: "", email: emailCheck.value, password: "" });
+        setEmailTouched(false);
+        setShowPassword(false);
+        setNotice("Account created successfully. Please log in.");
       } else {
         await api.login({ email: emailCheck.value, password: form.password });
         window.location.href = "/";
@@ -164,72 +141,25 @@ export default function LoginPage() {
     } catch (err) {
       if (isRegister && /email/i.test(err.message)) setEmailError(err.message);
       else if (isRegister && /password/i.test(err.message)) setPasswordError(err.message);
-      else if (err.status === 403 && err.data?.needsVerification) {
-        setPendingEmail(err.data.email || emailCheck.value);
-        setMailKind("verify");
-        setDevMail(!!err.data.devMail);
-        setNotice("This account is not verified yet. Open the link in your inbox, or resend it below.");
-        setMode("mailSent");
-      } else setError(err.message);
+      else setError(err.message);
     } finally {
       setBusy(false);
     }
   }
 
-  if (isMailSent) {
-    return (
-      <div className="auth-wrap">
-        <h1>{mailKind === "verify" ? "Verify your email" : "Check your email"}</h1>
-        <p className="muted">
-          {mailKind === "verify"
-            ? "Your account is created but not active yet."
-            : "Password reset link request received."}
-        </p>
-
-        <div className="panel auth-form">
-          <p>
-            <strong>{pendingEmail}</strong>
-          </p>
-          <p className="muted">{notice}</p>
-
-          {devMail && (
-            <p className="notice">
-              SMTP is not configured, so the link was printed in the <strong>backend terminal</strong>.
-              Copy it from there to continue.
-            </p>
-          )}
-
-          {mailKind === "verify" && (
-            <>
-              <button type="button" onClick={resendVerification} disabled={busy}>
-                {busy ? "Sending…" : "Resend verification email"}
-              </button>
-              <button type="button" className="ghost" onClick={() => switchMode("register")}>
-                Use a different email
-              </button>
-            </>
-          )}
-          <button type="button" className="ghost auth-switch" onClick={() => switchMode("login")}>
-            Back to login
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="auth-wrap">
-      <h1>{isRegister ? "Create account" : isForgot ? "Forgot password" : "Log in"}</h1>
+      <h1>{isRegister ? "Create account" : "Log in"}</h1>
       <p className="muted">
         {isRegister
-          ? "Your assessments are private to your account. Email verification is required."
-          : isForgot
-            ? "Enter your account email and we will send a reset link."
-            : "Your assessments are private to your account."}
+          ? "Your assessments are private to your account. After registering you will be taken to the login page."
+          : "Your assessments are private to your account."}
       </p>
 
       {/* key remounts the form when the mode changes, so fields are always empty */}
       <form key={mode} className="panel auth-form" onSubmit={submit} noValidate>
+        {notice && <p className="notice success" role="status">{notice}</p>}
+
         {isRegister && (
           <label>Name
             <input ref={nameRef} name="fullname" value={form.name} onChange={set("name")} required
@@ -246,62 +176,65 @@ export default function LoginPage() {
         </label>
         {isRegister && (
           <span id="email-help" className="muted">
-            Use a valid, permanent email address. Disposable/temporary domains are blocked.
-            We send a verification link — you can log in only after opening it.
+            Use a valid, permanent email address. Disposable/temporary domains are blocked and
+            placeholder emails like abc@gmail.com are not accepted.
           </span>
         )}
         {emailError && <span id="email-error" className="field-error" role="alert">{emailError}</span>}
         {!emailError && emailTouched && emailFormat?.ok && (
-          <span className="field-ok">
-            ✓ Email format is valid{isRegister ? " — a verification link will be sent." : "."}
-          </span>
+          !isRegister && emailFormat.placeholder ? (
+            <span className="field-warn">
+              Placeholder/test email detected. Existing accounts can still log in; new accounts need a real email.
+            </span>
+          ) : (
+            <span className="field-ok">
+              ✓ Email format is valid{isRegister ? " — you can log in right after registering." : "."}
+            </span>
+          )
         )}
 
-        {!isForgot && (
-          <>
-            <label>Password
-              <input ref={passwordRef} name="user-pass" type="password" value={form.password}
-                onChange={set("password")} onBlur={onPasswordBlur} required
-                minLength={isRegister ? 10 : 1} maxLength={72}
-                autoComplete={isRegister ? "new-password" : "current-password"}
-                autoCapitalize="none" spellCheck={false}
-                aria-invalid={passwordError ? "true" : "false"} aria-describedby={passwordError ? "password-error" : undefined}
-                className={passwordError ? "invalid" : ""} />
-            </label>
-            {isRegister && (
-              <ul className="pw-rules" aria-label="Password requirements">
-                {checks.map((check) => (
-                  <li key={check.id} className={check.ok ? "ok" : "bad"}>
-                    <span aria-hidden="true">{check.ok ? "✓" : "○"}</span> {check.label}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {passwordError && <span id="password-error" className="field-error" role="alert">{passwordError}</span>}
-          </>
+        <label>Password
+          <span className="password-wrap">
+            <input ref={passwordRef} name="user-pass" type={showPassword ? "text" : "password"} value={form.password}
+              onChange={set("password")} onBlur={onPasswordBlur} required
+              minLength={isRegister ? 10 : 1} maxLength={72}
+              autoComplete={isRegister ? "new-password" : "current-password"}
+              autoCapitalize="none" spellCheck={false}
+              aria-invalid={passwordError ? "true" : "false"} aria-describedby={passwordError ? "password-error" : undefined}
+              className={passwordError ? "invalid" : ""} />
+            <button
+              type="button"
+              className="eye-btn"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              title={showPassword ? "Hide password" : "Show password"}
+            >
+              <EyeIcon off={showPassword} />
+            </button>
+          </span>
+        </label>
+        {isRegister && (
+          <ul className="pw-rules" aria-label="Password requirements">
+            {checks.map((check) => (
+              <li key={check.id} className={check.ok ? "ok" : "bad"}>
+                <span aria-hidden="true">{check.ok ? "✓" : "○"}</span> {check.label}
+              </li>
+            ))}
+          </ul>
         )}
+        {passwordError && <span id="password-error" className="field-error" role="alert">{passwordError}</span>}
 
         {error && <span className="error" role="alert">{error}</span>}
 
         <button type="submit" disabled={busy}>
-          {busy ? "Please wait…" : isRegister ? "Create account" : isForgot ? "Send reset link" : "Log in"}
+          {busy ? "Please wait…" : isRegister ? "Create account" : "Log in"}
         </button>
-
-        <div className="auth-links">
-          {isLogin && (
-            <button type="button" className="link-btn" onClick={() => switchMode("forgot")}>Forgot password?</button>
-          )}
-          {isForgot && (
-            <button type="button" className="link-btn" onClick={() => switchMode("login")}>Back to login</button>
-          )}
-        </div>
       </form>
 
-      {!isForgot && (
-        <button className="ghost auth-switch" onClick={() => switchMode(isRegister ? "login" : "register")}>
-          {isRegister ? "Have an account? Log in" : "New here? Create an account"}
-        </button>
-      )}
+      <button className="ghost auth-switch" onClick={() => switchMode(isRegister ? "login" : "register")}>
+        {isRegister ? "Have an account? Log in" : "New here? Create an account"}
+      </button>
     </div>
   );
 }

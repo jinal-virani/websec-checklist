@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>WebSec Checklist - Flowchart</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #ffffff; }
+  body { font-family: "Segoe UI", Arial, sans-serif; }
+  .wrap { width: 1280px; padding: 18px 0 8px; }
+  h1 { text-align: center; font-size: 26px; color: #0b4f6c; margin: 0 0 2px; }
+  p.sub { text-align: center; font-size: 13px; color: #5b6b79; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>WebSec Checklist - System Flowchart</h1>
+  <p class="sub">Registration, login, assessment, scoring and report flow</p>
+
+  <svg width="1280" height="1580" viewBox="0 0 1280 1580" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b4f6c" />
+      </marker>
+      <style>
+        .box { fill: #eef3f6; stroke: #0b4f6c; stroke-width: 2; }
+        .boxText { font-size: 15px; fill: #14202b; font-weight: 600; }
+        .small { font-size: 12.5px; fill: #40525f; font-weight: 400; }
+        .term { fill: #e7f6ec; stroke: #1a7f4b; stroke-width: 2; }
+        .termText { font-size: 16px; fill: #14532d; font-weight: 700; }
+        .dec { fill: #fff8e6; stroke: #b26a00; stroke-width: 2; }
+        .decText { font-size: 14px; fill: #5c3b00; font-weight: 700; }
+        .edge { stroke: #0b4f6c; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+        .label { font-size: 12.5px; fill: #0b4f6c; font-weight: 700; }
+        .note { font-size: 12px; fill: #5b6b79; }
+      </style>
+    </defs>
+
+    <!-- Start -->
+    <rect x="520" y="30" width="240" height="52" rx="26" class="term" />
+    <text x="640" y="62" text-anchor="middle" class="termText">START</text>
+
+    <!-- Open app -->
+    <rect x="430" y="122" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="150" text-anchor="middle" class="boxText">User opens WebSec Checklist</text>
+    <text x="640" y="170" text-anchor="middle" class="small">http://localhost:3000</text>
+
+    <path d="M640,82 L640,122" class="edge" />
+    <path d="M640,186 L640,215" class="edge" />
+
+    <!-- New user decision -->
+    <polygon points="640,215 770,270 640,325 510,270" class="dec" />
+    <text x="640" y="265" text-anchor="middle" class="decText">New user?</text>
+    <text x="640" y="284" text-anchor="middle" class="small">no account yet</text>
+
+    <!-- No -> Register -->
+    <path d="M510,270 L450,270" class="edge" />
+    <text x="480" y="259" text-anchor="middle" class="label">No</text>
+
+    <rect x="150" y="232" width="300" height="76" rx="8" class="box" />
+    <text x="300" y="258" text-anchor="middle" class="boxText">Register form</text>
+    <text x="300" y="277" text-anchor="middle" class="small">name, real email, strong password</text>
+    <text x="300" y="294" text-anchor="middle" class="small">inline validation + eye icon</text>
+
+    <path d="M300,308 L300,342" class="edge" />
+
+    <rect x="150" y="342" width="300" height="66" rx="8" class="box" />
+    <text x="300" y="367" text-anchor="middle" class="boxText">Account created</text>
+    <text x="300" y="386" text-anchor="middle" class="small">no session yet - go to login page</text>
+
+    <!-- merge into login -->
+    <path d="M300,408 L300,424 L640,424 L640,436" class="edge" />
+    <text x="470" y="418" text-anchor="middle" class="note">email prefilled + success message</text>
+
+    <!-- Yes -> Login -->
+    <path d="M640,325 L640,424" class="edge" />
+    <text x="652" y="352" class="label">Yes</text>
+
+    <!-- Login page -->
+    <rect x="430" y="436" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="464" text-anchor="middle" class="boxText">Login page</text>
+    <text x="640" y="484" text-anchor="middle" class="small">email + password (show / hide eye icon)</text>
+
+    <path d="M640,500 L640,534" class="edge" />
+
+    <!-- Credentials -->
+    <rect x="430" y="534" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="562" text-anchor="middle" class="boxText">Enter email and password</text>
+    <text x="640" y="582" text-anchor="middle" class="small">POST /api/auth/login</text>
+
+    <path d="M640,598 L640,617" class="edge" />
+
+    <!-- Valid login decision -->
+    <polygon points="640,617 770,672 640,727 510,672" class="dec" />
+    <text x="640" y="667" text-anchor="middle" class="decText">Valid</text>
+    <text x="640" y="686" text-anchor="middle" class="decText">login?</text>
+
+    <!-- No -> error -->
+    <path d="M510,672 L370,672" class="edge" />
+    <text x="440" y="661" text-anchor="middle" class="label">No</text>
+
+    <rect x="140" y="636" width="230" height="72" rx="8" class="box" />
+    <text x="255" y="661" text-anchor="middle" class="boxText">Show error message</text>
+    <text x="255" y="680" text-anchor="middle" class="small">count failed attempt</text>
+    <text x="255" y="697" text-anchor="middle" class="small">lock 15 min after 5 fails</text>
+
+    <!-- retry loop -->
+    <path d="M140,672 L100,672 L100,566 L430,566" class="edge" />
+    <text x="112" y="620" text-anchor="middle" class="label" transform="rotate(-90 112 620)">retry</text>
+
+    <!-- Yes -> session -->
+    <path d="M640,727 L640,765" class="edge" />
+    <text x="652" y="750" class="label">Yes</text>
+
+    <rect x="430" y="765" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="793" text-anchor="middle" class="boxText">Session created</text>
+    <text x="640" y="813" text-anchor="middle" class="small">JWT in HttpOnly cookie - expires in 2 hours</text>
+
+    <path d="M640,829 L640,869" class="edge" />
+
+    <!-- Dashboard -->
+    <rect x="430" y="869" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="897" text-anchor="middle" class="boxText">Dashboard - my assessments</text>
+    <text x="640" y="917" text-anchor="middle" class="small">list, create or delete an assessment</text>
+
+    <path d="M640,933 L640,973" class="edge" />
+
+    <rect x="430" y="973" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="1001" text-anchor="middle" class="boxText">Create assessment</text>
+    <text x="640" y="1021" text-anchor="middle" class="small">assessment name + target URL</text>
+
+    <path d="M640,1037 L640,1077" class="edge" />
+
+    <rect x="430" y="1077" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="1105" text-anchor="middle" class="boxText">Security checklist</text>
+    <text x="640" y="1125" text-anchor="middle" class="small">12 categories - 45 items - testing tools per category</text>
+
+    <path d="M640,1141 L640,1181" class="edge" />
+
+    <rect x="430" y="1181" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="1209" text-anchor="middle" class="boxText">Mark each item</text>
+    <text x="640" y="1229" text-anchor="middle" class="small">Pass / Fail / N-A + notes and evidence</text>
+
+    <path d="M640,1245 L640,1285" class="edge" />
+
+    <rect x="430" y="1285" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="1313" text-anchor="middle" class="boxText">Live compliance score</text>
+    <text x="640" y="1333" text-anchor="middle" class="small">score % = Pass / (Pass + Fail) - progress bar</text>
+
+    <path d="M640,1349 L640,1389" class="edge" />
+
+    <rect x="430" y="1389" width="420" height="64" rx="8" class="box" />
+    <text x="640" y="1417" text-anchor="middle" class="boxText">Print / save report as PDF</text>
+    <text x="640" y="1437" text-anchor="middle" class="small">failed findings + severity + remediation + tools</text>
+
+    <path d="M640,1453 L640,1493" class="edge" />
+
+    <rect x="520" y="1493" width="240" height="52" rx="26" class="term" />
+    <text x="640" y="1525" text-anchor="middle" class="termText">END</text>
+
+    <!-- side note -->
+    <text x="640" y="1565" text-anchor="middle" class="note">All assessment routes check the logged-in user, so one account cannot open another account's data.</text>
+  </svg>
+</div>
+</body>
+</html>

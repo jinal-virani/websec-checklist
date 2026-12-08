@@ -13,11 +13,6 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  email_verified INTEGER NOT NULL DEFAULT 1,
-  verify_token_hash TEXT,
-  verify_expires INTEGER NOT NULL DEFAULT 0,
-  reset_token_hash TEXT,
-  reset_expires INTEGER NOT NULL DEFAULT 0,
   failed_attempts INTEGER NOT NULL DEFAULT 0,
   locked_until INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
@@ -38,24 +33,6 @@ CREATE TABLE IF NOT EXISTS assessment_items (
 );
 `);
 
-// ---- Lightweight migrations (safe to run on every start) ----
-function ensureColumn(table, column, definition) {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
-  if (!columns.some((c) => c.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-  }
-}
-
-// Existing accounts are trusted as verified; only new registrations start at 0.
-ensureColumn("users", "email_verified", "INTEGER NOT NULL DEFAULT 1");
-ensureColumn("users", "verify_token_hash", "TEXT");
-ensureColumn("users", "verify_expires", "INTEGER NOT NULL DEFAULT 0");
-ensureColumn("users", "reset_token_hash", "TEXT");
-ensureColumn("users", "reset_expires", "INTEGER NOT NULL DEFAULT 0");
-
-db.exec(`
-CREATE INDEX IF NOT EXISTS idx_users_verify_token ON users(verify_token_hash);
-CREATE INDEX IF NOT EXISTS idx_users_reset_token ON users(reset_token_hash);
-`);
-
+// Existing databases may still have old email-verification/reset columns. They
+// are simply unused now; nothing here depends on them.
 module.exports = db;
